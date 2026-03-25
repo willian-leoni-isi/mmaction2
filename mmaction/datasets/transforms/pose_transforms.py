@@ -773,7 +773,8 @@ class JointToBone(BaseTransform):
                  target: str = 'keypoint') -> None:
         self.dataset = dataset
         self.target = target
-        if self.dataset not in ['nturgb+d', 'openpose', 'coco']:
+        # extend supported dataset list with human3.6m skeleton format
+        if self.dataset not in ['nturgb+d', 'openpose', 'coco', 'h36m']:
             raise ValueError(
                 f'The dataset type {self.dataset} is not supported')
         if self.dataset == 'nturgb+d':
@@ -791,6 +792,14 @@ class JointToBone(BaseTransform):
             self.pairs = ((0, 0), (1, 0), (2, 0), (3, 1), (4, 2), (5, 0),
                           (6, 0), (7, 5), (8, 6), (9, 7), (10, 8), (11, 0),
                           (12, 0), (13, 11), (14, 12), (15, 13), (16, 14))
+        elif self.dataset == 'h36m':
+            # Human3.6M bone pairs (add a self-loop at index 0 for consistency)
+            self.pairs = ((0, 0),
+                          (1, 0), (2, 1), (3, 2),        # right leg
+                          (4, 0), (5, 4), (6, 5),        # left leg
+                          (7, 0), (8, 7), (9, 8), (10, 9),# spine/head
+                          (11, 8), (12, 11), (13, 12),   # left arm
+                          (14, 8), (15, 14), (16, 15))   # right arm
 
     def transform(self, results: Dict) -> Dict:
         """The transform function of :class:`JointToBone`.

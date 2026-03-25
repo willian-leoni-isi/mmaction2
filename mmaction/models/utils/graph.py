@@ -135,7 +135,9 @@ class Graph:
             assert 'inward' in layout
             assert 'center' in layout
         else:
-            assert layout in ['openpose', 'nturgb+d', 'coco']
+            # support additional common skeletons, e.g., Human3.6M
+            assert layout in ['openpose', 'nturgb+d', 'coco', 'h36m'], \
+                f'Unsupported layout: {layout}'
 
         self.set_layout(layout)
         self.hop_dis = get_hop_distance(self.num_node, self.inward, max_hop)
@@ -169,6 +171,18 @@ class Graph:
             self.inward = [(15, 13), (13, 11), (16, 14), (14, 12), (11, 5),
                            (12, 6), (9, 7), (7, 5), (10, 8), (8, 6), (5, 0),
                            (6, 0), (1, 0), (3, 1), (2, 0), (4, 2)]
+            self.center = 0
+        elif layout == 'h36m':
+            # Human3.6M skeleton with 17 joints (hip-based center)
+            self.num_node = 17
+            # edges oriented (child, parent)
+            self.inward = [
+                (1, 0), (2, 1), (3, 2),      # right leg chain
+                (4, 0), (5, 4), (6, 5),      # left leg chain
+                (7, 0), (8, 7), (9, 8), (10, 9),  # spine to head
+                (11, 8), (12, 11), (13, 12), # left arm
+                (14, 8), (15, 14), (16, 15)  # right arm
+            ]
             self.center = 0
         elif isinstance(layout, dict):
             self.num_node = layout['num_node']

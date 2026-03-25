@@ -357,6 +357,58 @@ def main():
             len(timestamps) * n) * old_frame_interval / n + start
         return new_frame_inds.astype(np.int64)
 
+    # Save detection results to JSON file
+    import json
+    results_file = args.out_filename.replace('.mp4', '_detections.json')
+    detection_data = {
+        'video_path': args.video,
+        'total_frames': len(frames),
+        'predict_stepsize': args.predict_stepsize,
+        'output_stepsize': args.output_stepsize,
+        'action_score_thr': args.action_score_thr,
+        'detections': []
+    }
+    
+    print('\n' + '='*80)
+    print('DETECTION RESULTS SUMMARY')
+    print('='*80)
+    
+    for idx, (timestamp, result) in enumerate(zip(timestamps, results)):
+        if result is None:
+            continue
+        frame_data = {
+            'frame_idx': int(timestamp),
+            'detections': []
+        }
+        print(f'\n--- Frame {timestamp} ---')
+        for det_idx, detection in enumerate(result):
+            bbox = detection[0].tolist()
+            labels = detection[1]
+            scores = detection[2]
+            
+            detection_info = {
+                'bbox': bbox,
+                'predictions': []
+            }
+            
+            print(f'  Person {det_idx+1}: bbox=[{bbox[0]:.1f}, {bbox[1]:.1f}, {bbox[2]:.1f}, {bbox[3]:.1f}]')
+            for label, score in zip(labels, scores):
+                detection_info['predictions'].append({
+                    'action': label,
+                    'confidence': float(score)
+                })
+                print(f'    - {label}: {score:.4f}')
+            
+            frame_data['detections'].append(detection_info)
+        
+        detection_data['detections'].append(frame_data)
+    
+    print('\n' + '='*80)
+    
+    with open(results_file, 'w') as f:
+        json.dump(detection_data, f, indent=2)
+    print(f'Detection results saved to: {results_file}')
+    
     dense_n = int(args.predict_stepsize / args.output_stepsize)
     frames = [
         cv2.imread(frame_paths[i - 1])
@@ -364,9 +416,20 @@ def main():
     ]
     print('Performing visualization')
     vis_frames = visualize(frames, results)
-    vid = mpy.ImageSequenceClip([x[:, :, ::-1] for x in vis_frames],
-                                fps=args.output_fps)
-    vid.write_videofile(args.out_filename)
+    
+    # Use OpenCV VideoWriter instead of moviepy for faster performance
+    print(f'Writing video to {args.out_filename}')
+    height, width = vis_frames[0].shape[:2]
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    out = cv2.VideoWriter(args.out_filename, fourcc, args.output_fps, (width, height))
+    
+    for i, frame in enumerate(vis_frames):
+        out.write(frame)
+        if (i + 1) % 100 == 0:
+            print(f'Written {i + 1}/{len(vis_frames)} frames')
+    
+    out.release()
+    print(f'Video saved to {args.out_filename}')
 
     tmp_dir.cleanup()
 
